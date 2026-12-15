@@ -2,7 +2,7 @@
 proc cr_bd_SoC { parentCell } {
 # The design that will be created by this Tcl proc contains the following 
 # module references:
-# cva6_wrapper_verilog_arty, axi_riscv_atomics_wrapper_verilog_arty, clint_wrapper_verilog, debug_module_wrapper_verilog_arty, ariane_peripherals_wrapper_verilog, bootrom_wrapper, interrupt_sync_fast_to_slow
+# cva6_wrapper_verilog_arty, tpm_interface_wrapper_verilog, axi_riscv_atomics_wrapper_verilog_arty, clint_wrapper_verilog, ariane_peripherals_wrapper_verilog, bootrom_wrapper, interrupt_sync_fast_to_slow
 
 
 
@@ -63,9 +63,9 @@ proc cr_bd_SoC { parentCell } {
   if { $bCheckModules == 1 } {
      set list_check_mods "\ 
   cva6_wrapper_verilog_arty\
+  tpm_interface_wrapper_verilog\
   axi_riscv_atomics_wrapper_verilog_arty\
   clint_wrapper_verilog\
-  debug_module_wrapper_verilog_arty\
   ariane_peripherals_wrapper_verilog\
   bootrom_wrapper\
   interrupt_sync_fast_to_slow\
@@ -446,8 +446,6 @@ proc create_hier_cell_northbridge { parentCell nameHier } {
 
   create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M02_AXI
 
-  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M03_AXI
-
   create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M04_AXI
 
   create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M05_AXI
@@ -460,47 +458,23 @@ proc create_hier_cell_northbridge { parentCell nameHier } {
 
   create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M06_AXI
 
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S01_AXI
+  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M_AXI1
 
 
   # Create pins
   create_bd_pin -dir I -type clk S00_ACLK
   create_bd_pin -dir I -type rst aresetn
-  create_bd_pin -dir O -from 31 -to 0 cmt_table_size_clog2
-  create_bd_pin -dir O -from 63 -to 0 cmt_base
-  create_bd_pin -dir O cmt_reset_done
-  create_bd_pin -dir O cmt_need_flush_data_caches
   create_bd_pin -dir I -type rst S00_ARESETN
   create_bd_pin -dir I -type clk M00_ACLK
   create_bd_pin -dir I -type rst M00_ARESETN
-  create_bd_pin -dir I memory_ready_i
-  create_bd_pin -dir O cmt_wrote_any_capability
-  create_bd_pin -dir O -from 37 -to 0 cmt_written_capability
-  create_bd_pin -dir O resolver_port_miss_o
-  create_bd_pin -dir O ops_port_miss_o
-  create_bd_pin -dir I -from 7 -to 0 probe0
   create_bd_pin -dir I -type clk m_axi_aclk
   create_bd_pin -dir I -type rst m_axi_aresetn
-  create_bd_pin -dir O ops_interface_write_request_flush
-  create_bd_pin -dir O -from 255 -to 0 csr_rsp_o
-  create_bd_pin -dir O missunit_stall_o
-  create_bd_pin -dir O ops_write_stall_o
-  create_bd_pin -dir O -from 15 -to 0 active_device
-  create_bd_pin -dir O -from 31 -to 0 active_task
-  create_bd_pin -dir O -from 63 -to 0 active_device_specific_restriction
-  create_bd_pin -dir O resolver_spec_fail_o
-  create_bd_pin -dir I skjold_tpm_access_i
-  create_bd_pin -dir I skjold_allow_loader_task_id_spoofing_i
-  create_bd_pin -dir I tpm_spi_miso
-  create_bd_pin -dir O tpm_spi_cs_n
-  create_bd_pin -dir O tpm_spi_sclk
-  create_bd_pin -dir O tpm_spi_mosi
 
   # Create instance: axi_crossbar_0, and set properties
   set axi_crossbar_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_crossbar:2.1 axi_crossbar_0 ]
   set_property -dict [list \
     CONFIG.NUM_MI {9} \
-    CONFIG.NUM_SI {2} \
+    CONFIG.NUM_SI {1} \
     CONFIG.PROTOCOL {AXI4} \
     CONFIG.R_REGISTER {1} \
     CONFIG.STRATEGY {1} \
@@ -556,14 +530,19 @@ proc create_hier_cell_northbridge { parentCell nameHier } {
   # Create instance: axi_dwidth_converter_0, and set properties
   set axi_dwidth_converter_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_dwidth_converter:2.1 axi_dwidth_converter_0 ]
 
+  # Create instance: axi_protocol_convert_1, and set properties
+  set axi_protocol_convert_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_protocol_converter:2.1 axi_protocol_convert_1 ]
+  set_property CONFIG.TRANSLATION_MODE {0} $axi_protocol_convert_1
+
+
   # Create interface connections
-  connect_bd_intf_net -intf_net S01_AXI_1 [get_bd_intf_pins S01_AXI] [get_bd_intf_pins axi_crossbar_0/S01_AXI]
+  connect_bd_intf_net -intf_net Conn1 [get_bd_intf_pins axi_protocol_convert_1/M_AXI] [get_bd_intf_pins M_AXI1]
   connect_bd_intf_net -intf_net axi_clock_converter_0_M_AXI [get_bd_intf_pins M00_AXI] [get_bd_intf_pins axi_clock_converter_0/M_AXI]
   connect_bd_intf_net -intf_net axi_clock_converter_1_M_AXI [get_bd_intf_pins M_AXI] [get_bd_intf_pins axi_clock_converter_1/M_AXI]
   connect_bd_intf_net -intf_net axi_crossbar_0_M00_AXI [get_bd_intf_pins axi_crossbar_0/M00_AXI] [get_bd_intf_pins axi_clock_converter_0/S_AXI]
   connect_bd_intf_net -intf_net axi_crossbar_0_M01_AXI [get_bd_intf_pins axi_crossbar_0/M01_AXI] [get_bd_intf_pins axi_dwidth_converter_4/S_AXI]
   connect_bd_intf_net -intf_net axi_crossbar_0_M02_AXI [get_bd_intf_pins M02_AXI] [get_bd_intf_pins axi_crossbar_0/M02_AXI]
-  connect_bd_intf_net -intf_net axi_crossbar_0_M03_AXI [get_bd_intf_pins M03_AXI] [get_bd_intf_pins axi_crossbar_0/M03_AXI]
+  connect_bd_intf_net -intf_net axi_crossbar_0_M03_AXI [get_bd_intf_pins axi_protocol_convert_1/S_AXI] [get_bd_intf_pins axi_crossbar_0/M03_AXI]
   connect_bd_intf_net -intf_net axi_crossbar_0_M04_AXI [get_bd_intf_pins M04_AXI] [get_bd_intf_pins axi_crossbar_0/M04_AXI]
   connect_bd_intf_net -intf_net axi_crossbar_0_M05_AXI [get_bd_intf_pins M05_AXI] [get_bd_intf_pins axi_crossbar_0/M05_AXI]
   connect_bd_intf_net -intf_net axi_crossbar_0_M06_AXI [get_bd_intf_pins axi_protocol_convert_2/S_AXI] [get_bd_intf_pins axi_crossbar_0/M06_AXI]
@@ -596,7 +575,8 @@ proc create_hier_cell_northbridge { parentCell nameHier } {
   [get_bd_pins axi_dwidth_converter_4/s_axi_aresetn] \
   [get_bd_pins axi_protocol_convert_5/aresetn] \
   [get_bd_pins axi_clock_converter_1/s_axi_aresetn] \
-  [get_bd_pins axi_protocol_convert_2/aresetn]
+  [get_bd_pins axi_protocol_convert_2/aresetn] \
+  [get_bd_pins axi_protocol_convert_1/aresetn]
   connect_bd_net -net sys_pll_clk_25  [get_bd_pins S00_ACLK] \
   [get_bd_pins axi_crossbar_0/aclk] \
   [get_bd_pins axi_clock_converter_0/s_axi_aclk] \
@@ -606,7 +586,8 @@ proc create_hier_cell_northbridge { parentCell nameHier } {
   [get_bd_pins axi_protocol_convert_5/aclk] \
   [get_bd_pins axi_clock_converter_1/s_axi_aclk] \
   [get_bd_pins axi_protocol_convert_2/aclk] \
-  [get_bd_pins axi_dwidth_converter_0/s_axi_aclk]
+  [get_bd_pins axi_dwidth_converter_0/s_axi_aclk] \
+  [get_bd_pins axi_protocol_convert_1/aclk]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -653,19 +634,14 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
 
   create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 s_axi_clint
 
-  create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 s_axi_dmi_jtag
-
   create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 s_axi_plic
 
   create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 s_axi_timer
 
   create_bd_intf_pin -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_AXI
 
-  create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 m_axi_dmi_jtag
-
 
   # Create pins
-  create_bd_pin -dir I -type clk jtag_tck
   create_bd_pin -dir I -type rst cpu_resetn
   create_bd_pin -dir O -from 0 -to 0 Res
   create_bd_pin -dir I -type clk aclk
@@ -673,35 +649,12 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   create_bd_pin -dir I -from 5 -to 0 s_axi_in_awatop
   create_bd_pin -dir O timer_irq_o
   create_bd_pin -dir O ipi_o
-  create_bd_pin -dir I -type data jtag_tms
-  create_bd_pin -dir I -type data jtag_tdi
-  create_bd_pin -dir O jtag_tdo
-  create_bd_pin -dir O -type intr debug_req_irq
   create_bd_pin -dir O -from 1 -to 0 irq_out
   create_bd_pin -dir I -from 0 -to 0 In0
   create_bd_pin -dir I -from 0 -to 0 In1
-  create_bd_pin -dir I -from 0 -to 0 In2
-  create_bd_pin -dir I -from 0 -to 0 In3
   create_bd_pin -dir I -from 0 -to 0 -type intr In4
   create_bd_pin -dir I dcm_locked
   create_bd_pin -dir I -type rst ddr_reset_in
-  create_bd_pin -dir O -from 0 -to 0 -type rst peripheral_aresetn
-  create_bd_pin -dir I -type rst ext_reset_in
-  create_bd_pin -dir O -from 7 -to 0 plic_extra_irq
-  create_bd_pin -dir I -from 0 -to 0 can_int
-  create_bd_pin -dir I -from 0 -to 0 can_rx0bf
-  create_bd_pin -dir I -from 0 -to 0 can_rx1bf
-
-  # Create instance: jtag_reset_gen, and set properties
-  set jtag_reset_gen [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 jtag_reset_gen ]
-
-  # Create instance: ndmreset_polarity_conv, and set properties
-  set ndmreset_polarity_conv [ create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 ndmreset_polarity_conv ]
-  set_property -dict [list \
-    CONFIG.C_OPERATION {not} \
-    CONFIG.C_SIZE {1} \
-  ] $ndmreset_polarity_conv
-
 
   # Create instance: axi_riscv_atomics_wr_0, and set properties
   set block_name axi_riscv_atomics_wrapper_verilog_arty
@@ -726,17 +679,6 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
      catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
      return 1
    } elseif { $clint_wrapper_verilog_0 eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-  
-  # Create instance: debug_module_wrapper_verilog_0, and set properties
-  set block_name debug_module_wrapper_verilog_arty
-  set block_cell_name debug_module_wrapper_verilog_0
-  if { [catch {set debug_module_wrapper_verilog_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $debug_module_wrapper_verilog_0 eq "" } {
      catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
      return 1
    }
@@ -778,14 +720,6 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   # Create instance: dm_resetgen, and set properties
   set dm_resetgen [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 dm_resetgen ]
 
-  # Create instance: plic_level_edge, and set properties
-  set plic_level_edge [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 plic_level_edge ]
-  set_property -dict [list \
-    CONFIG.CONST_VAL {0x10} \
-    CONFIG.CONST_WIDTH {8} \
-  ] $plic_level_edge
-
-
   # Create instance: axi_register_slice_0, and set properties
   set axi_register_slice_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 axi_register_slice_0 ]
   set_property -dict [list \
@@ -817,26 +751,25 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   ] $axi_bram_ctrl_0
 
 
+  # Create instance: irq_tieoff, and set properties
+  set irq_tieoff [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 irq_tieoff ]
+  set_property CONFIG.CONST_VAL {0} $irq_tieoff
+
+
   # Create interface connections
   connect_bd_intf_net -intf_net S_AXI_1 [get_bd_intf_pins S_AXI] [get_bd_intf_pins axi_bram_ctrl_0/S_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M02_AXI [get_bd_intf_pins s_axi_clint] [get_bd_intf_pins clint_wrapper_verilog_0/s_axi_clint]
-  connect_bd_intf_net -intf_net axi_interconnect_0_M03_AXI [get_bd_intf_pins s_axi_dmi_jtag] [get_bd_intf_pins debug_module_wrapper_verilog_0/s_axi_dmi_jtag]
   connect_bd_intf_net -intf_net axi_interconnect_0_M04_AXI [get_bd_intf_pins s_axi_plic] [get_bd_intf_pins ariane_peripherals_wrapper_verilog_0/s_axi_plic]
   connect_bd_intf_net -intf_net axi_interconnect_0_M05_AXI [get_bd_intf_pins s_axi_timer] [get_bd_intf_pins ariane_peripherals_wrapper_verilog_0/s_axi_timer]
   connect_bd_intf_net -intf_net axi_register_slice_0_M_AXI [get_bd_intf_pins m_axi_out] [get_bd_intf_pins axi_register_slice_0/M_AXI]
   connect_bd_intf_net -intf_net axi_riscv_atomics_wr_0_m_axi_out [get_bd_intf_pins axi_register_slice_0/S_AXI] [get_bd_intf_pins axi_riscv_atomics_wr_0/m_axi_out]
   connect_bd_intf_net -intf_net cpu_0_m_axi_cpu [get_bd_intf_pins s_axi_in] [get_bd_intf_pins axi_riscv_atomics_wr_0/s_axi_in]
-  connect_bd_intf_net -intf_net debug_module_wrapper_verilog_0_m_axi_dmi_jtag [get_bd_intf_pins m_axi_dmi_jtag] [get_bd_intf_pins debug_module_wrapper_verilog_0/m_axi_dmi_jtag]
 
   # Create port connections
   connect_bd_net -net In0_1  [get_bd_pins In0] \
   [get_bd_pins irq_concat/In0]
   connect_bd_net -net In1_1  [get_bd_pins In1] \
   [get_bd_pins irq_concat/In1]
-  connect_bd_net -net In2_1  [get_bd_pins In2] \
-  [get_bd_pins irq_concat/In2]
-  connect_bd_net -net In3_1  [get_bd_pins In3] \
-  [get_bd_pins irq_concat/In3]
   connect_bd_net -net In4_1  [get_bd_pins In4] \
   [get_bd_pins irq_concat/In4]
   connect_bd_net -net ariane_peripherals_wrapper_verilog_0_irq_out  [get_bd_pins ariane_peripherals_wrapper_verilog_0/irq_out] \
@@ -846,20 +779,13 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   connect_bd_net -net awatop_tieoff_dout  [get_bd_pins awatop_tieoff/dout] \
   [get_bd_pins ariane_peripherals_wrapper_verilog_0/s_axi_plic_awatop] \
   [get_bd_pins ariane_peripherals_wrapper_verilog_0/s_axi_timer_awatop] \
-  [get_bd_pins clint_wrapper_verilog_0/s_axi_clint_awatop] \
-  [get_bd_pins debug_module_wrapper_verilog_0/s_axi_dmi_jtag_awatop]
+  [get_bd_pins clint_wrapper_verilog_0/s_axi_clint_awatop]
   connect_bd_net -net axi_bram_ctrl_0_bram_addr_a  [get_bd_pins axi_bram_ctrl_0/bram_addr_a] \
   [get_bd_pins bootrom_wrapper_0/addr_i]
   connect_bd_net -net axi_bram_ctrl_0_bram_en_a  [get_bd_pins axi_bram_ctrl_0/bram_en_a] \
   [get_bd_pins bootrom_wrapper_0/req_i]
   connect_bd_net -net bootrom_wrapper_0_rdata_o  [get_bd_pins bootrom_wrapper_0/rdata_o] \
   [get_bd_pins axi_bram_ctrl_0/bram_rddata_a]
-  connect_bd_net -net can_int_1  [get_bd_pins can_int] \
-  [get_bd_pins irq_concat/In5]
-  connect_bd_net -net can_rx0bf_1  [get_bd_pins can_rx0bf] \
-  [get_bd_pins irq_concat/In6]
-  connect_bd_net -net can_rx1bf_1  [get_bd_pins can_rx1bf] \
-  [get_bd_pins irq_concat/In7]
   connect_bd_net -net clint_wrapper_verilog_0_ipi_o  [get_bd_pins clint_wrapper_verilog_0/ipi_o] \
   [get_bd_pins ipi_o]
   connect_bd_net -net clint_wrapper_verilog_0_timer_irq_o  [get_bd_pins clint_wrapper_verilog_0/timer_irq_o] \
@@ -870,48 +796,32 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   [get_bd_pins dm_resetgen/aux_reset_in]
   connect_bd_net -net dcm_locked_1  [get_bd_pins dcm_locked] \
   [get_bd_pins dm_resetgen/dcm_locked]
-  connect_bd_net -net debug_module_wrapper_verilog_0_debug_req_irq  [get_bd_pins debug_module_wrapper_verilog_0/debug_req_irq] \
-  [get_bd_pins debug_req_irq]
-  connect_bd_net -net debug_module_wrapper_verilog_0_jtag_tdo  [get_bd_pins debug_module_wrapper_verilog_0/jtag_tdo] \
-  [get_bd_pins jtag_tdo]
-  connect_bd_net -net debug_module_wrapper_verilog_0_ndmreset  [get_bd_pins debug_module_wrapper_verilog_0/ndmreset] \
-  [get_bd_pins ndmreset_polarity_conv/Op1]
   connect_bd_net -net dummy_irq_tieoff_dout  [get_bd_pins dummy_irq_tieoff/dout] \
   [get_bd_pins axi_riscv_atomics_wr_0/dummy_irq_in]
-  connect_bd_net -net jtag_reset_gen_peripheral_aresetn  [get_bd_pins jtag_reset_gen/peripheral_aresetn] \
-  [get_bd_pins debug_module_wrapper_verilog_0/jtag_trst_n]
-  connect_bd_net -net jtag_tck_1  [get_bd_pins jtag_tck] \
-  [get_bd_pins jtag_reset_gen/slowest_sync_clk] \
-  [get_bd_pins debug_module_wrapper_verilog_0/jtag_tck]
-  connect_bd_net -net jtag_tdi_1  [get_bd_pins jtag_tdi] \
-  [get_bd_pins debug_module_wrapper_verilog_0/jtag_tdi]
-  connect_bd_net -net jtag_tds_1  [get_bd_pins jtag_tms] \
-  [get_bd_pins debug_module_wrapper_verilog_0/jtag_tms]
+  connect_bd_net -net ilconstant_0_dout  [get_bd_pins irq_tieoff/dout] \
+  [get_bd_pins irq_concat/In5] \
+  [get_bd_pins irq_concat/In6] \
+  [get_bd_pins irq_concat/In7] \
+  [get_bd_pins irq_concat/In2] \
+  [get_bd_pins irq_concat/In3]
   connect_bd_net -net main_clk_reset_gen_peripheral_aresetn  [get_bd_pins aresetn] \
   [get_bd_pins ariane_peripherals_wrapper_verilog_0/aresetn] \
   [get_bd_pins clint_wrapper_verilog_0/aresetn] \
   [get_bd_pins axi_register_slice_0/aresetn] \
   [get_bd_pins axi_riscv_atomics_wr_0/aresetn] \
-  [get_bd_pins debug_module_wrapper_verilog_0/aresetn] \
   [get_bd_pins axi_bram_ctrl_0/s_axi_aresetn]
-  connect_bd_net -net ndmreset_polarity_conv_Res  [get_bd_pins ndmreset_polarity_conv/Res] \
-  [get_bd_pins Res]
   connect_bd_net -net proc_sys_reset_0_peripheral_aresetn  [get_bd_pins dm_resetgen/peripheral_aresetn] \
-  [get_bd_pins peripheral_aresetn] \
-  [get_bd_pins jtag_reset_gen/ext_reset_in]
+  [get_bd_pins Res]
   connect_bd_net -net sys_pll_clk_25  [get_bd_pins aclk] \
   [get_bd_pins dm_resetgen/slowest_sync_clk] \
   [get_bd_pins ariane_peripherals_wrapper_verilog_0/aclk] \
   [get_bd_pins clint_wrapper_verilog_0/aclk] \
   [get_bd_pins axi_register_slice_0/aclk] \
   [get_bd_pins axi_riscv_atomics_wr_0/CLK] \
-  [get_bd_pins debug_module_wrapper_verilog_0/aclk] \
   [get_bd_pins axi_bram_ctrl_0/s_axi_aclk] \
   [get_bd_pins bootrom_wrapper_0/clk_i]
   connect_bd_net -net xlconcat_0_dout  [get_bd_pins irq_concat/dout] \
-  [get_bd_pins plic_extra_irq] \
   [get_bd_pins ariane_peripherals_wrapper_verilog_0/irqs_in]
-  connect_bd_net -net xlconstant_0_dout  [get_bd_pins plic_level_edge/dout]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -956,14 +866,8 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   # Create ports
   set sys_clk_i [ create_bd_port -dir I -type clk -freq_hz 100000000 sys_clk_i ]
   set cpu_resetn [ create_bd_port -dir I -type rst cpu_resetn ]
-  set jtag_tdo [ create_bd_port -dir O -type data jtag_tdo ]
-  set jtag_tck [ create_bd_port -dir I -type clk -freq_hz 1000000 jtag_tck ]
-  set jtag_tms [ create_bd_port -dir I -type data jtag_tms ]
-  set jtag_tdi [ create_bd_port -dir I -type data jtag_tdi ]
   set eth_phy_ref_clk [ create_bd_port -dir O -type clk eth_phy_ref_clk ]
   set led [ create_bd_port -dir O -from 3 -to 0 -type data led ]
-  set skjold_tpm_access_i [ create_bd_port -dir I -type data skjold_tpm_access_i ]
-  set skjold_allow_loader_task_id_spoofing_i [ create_bd_port -dir I -type data skjold_allow_loader_task_id_spoofing_i ]
   set tpm_spi_miso [ create_bd_port -dir I -type data tpm_spi_miso ]
   set tpm_spi_rst [ create_bd_port -dir O -from 0 -to 0 -type rst tpm_spi_rst ]
   set tpm_spi_cs_n [ create_bd_port -dir O -from 0 -to 0 -type data tpm_spi_cs_n ]
@@ -1082,21 +986,33 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   set_property CONFIG.NUM_PORTS {4} $led_concat
 
 
-  # Create instance: mem_ready, and set properties
-  set mem_ready [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 mem_ready ]
+  # Create instance: tpm_interface_wrappe_0, and set properties
+  set block_name tpm_interface_wrapper_verilog
+  set block_cell_name tpm_interface_wrappe_0
+  if { [catch {set tpm_interface_wrappe_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $tpm_interface_wrappe_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+  
+  # Create instance: no_debug, and set properties
+  set no_debug [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 no_debug ]
+  set_property CONFIG.CONST_VAL {0} $no_debug
+
 
   # Create interface connections
-  connect_bd_intf_net -intf_net S01_AXI_1 [get_bd_intf_pins northbridge/S01_AXI] [get_bd_intf_pins ariane_peripherals/m_axi_dmi_jtag]
   connect_bd_intf_net -intf_net S_AXI_1 [get_bd_intf_pins ariane_peripherals/S_AXI] [get_bd_intf_pins northbridge/M10_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M00_AXI [get_bd_intf_pins northbridge/M00_AXI] [get_bd_intf_pins mig_7series_0/S_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M02_AXI [get_bd_intf_pins northbridge/M02_AXI] [get_bd_intf_pins ariane_peripherals/s_axi_clint]
-  connect_bd_intf_net -intf_net axi_interconnect_0_M03_AXI [get_bd_intf_pins ariane_peripherals/s_axi_dmi_jtag] [get_bd_intf_pins northbridge/M03_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M04_AXI [get_bd_intf_pins ariane_peripherals/s_axi_plic] [get_bd_intf_pins northbridge/M04_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M05_AXI [get_bd_intf_pins ariane_peripherals/s_axi_timer] [get_bd_intf_pins northbridge/M05_AXI]
   connect_bd_intf_net -intf_net axi_riscv_atomics_wr_0_m_axi_out [get_bd_intf_pins ariane_peripherals/m_axi_out] [get_bd_intf_pins northbridge/S00_AXI]
   connect_bd_intf_net -intf_net axi_uart16550_0_UART [get_bd_intf_ports usb_uart] [get_bd_intf_pins xilinx_peripherals/usb_uart]
   connect_bd_intf_net -intf_net cpu_0_m_axi_cpu [get_bd_intf_pins cpu_0/m_axi_cpu] [get_bd_intf_pins ariane_peripherals/s_axi_in]
   connect_bd_intf_net -intf_net mig_7series_0_DDR3 [get_bd_intf_ports ddr3_sdram] [get_bd_intf_pins mig_7series_0/DDR3]
+  connect_bd_intf_net -intf_net northbridge_M_AXI1 [get_bd_intf_pins tpm_interface_wrappe_0/s_axi_tpm] [get_bd_intf_pins northbridge/M_AXI1]
   connect_bd_intf_net -intf_net northcape_northbridge_M06_AXI [get_bd_intf_pins northbridge/M06_AXI] [get_bd_intf_pins xilinx_peripherals/AXI_LITE]
   connect_bd_intf_net -intf_net northcape_northbridge_M07_AXI [get_bd_intf_pins xilinx_peripherals/S_AXI] [get_bd_intf_pins northbridge/M07_AXI]
   connect_bd_intf_net -intf_net northcape_northbridge_M_AXI [get_bd_intf_pins northbridge/M_AXI] [get_bd_intf_pins xilinx_peripherals/S_AXI1]
@@ -1110,9 +1026,6 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   [get_bd_pins ariane_peripherals/In4]
   connect_bd_net -net M00_ACLK_1  [get_bd_pins mig_7series_0/ui_clk] \
   [get_bd_pins northbridge/M00_ACLK]
-  connect_bd_net -net ariane_peripherals_peripheral_aresetn  [get_bd_pins ariane_peripherals/peripheral_aresetn] \
-  [get_bd_pins main_clk_reset_gen/aux_reset_in] \
-  [get_bd_pins eth_reset/aux_reset_in]
   connect_bd_net -net ariane_peripherals_wrapper_verilog_0_irq_out  [get_bd_pins ariane_peripherals/irq_out] \
   [get_bd_pins cpu_0/irqs_in]
   connect_bd_net -net axi_uart16550_0_ip2intc_irpt  [get_bd_pins xilinx_peripherals/ip2intc_irpt1] \
@@ -1127,22 +1040,12 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   [get_bd_pins mig_7series_0/sys_rst] \
   [get_bd_pins ariane_peripherals/cpu_resetn] \
   [get_bd_pins sys_pll/resetn]
-  connect_bd_net -net debug_module_wrapper_verilog_0_debug_req_irq  [get_bd_pins ariane_peripherals/debug_req_irq] \
-  [get_bd_pins cpu_0/debug_req_irq]
-  connect_bd_net -net debug_module_wrapper_verilog_0_jtag_tdo  [get_bd_pins ariane_peripherals/jtag_tdo] \
-  [get_bd_ports jtag_tdo]
   connect_bd_net -net eth_reset_interconnect_aresetn  [get_bd_pins eth_reset/interconnect_aresetn] \
   [get_bd_pins northbridge/m_axi_aresetn]
   connect_bd_net -net eth_reset_peripheral_aresetn  [get_bd_pins eth_reset/peripheral_aresetn] \
   [get_bd_pins xilinx_peripherals/s_axi_aresetn1]
-  connect_bd_net -net ilconstant_0_dout  [get_bd_pins mem_ready/dout] \
-  [get_bd_pins northbridge/memory_ready_i]
-  connect_bd_net -net jtag_tck_1  [get_bd_ports jtag_tck] \
-  [get_bd_pins ariane_peripherals/jtag_tck]
-  connect_bd_net -net jtag_tdi_1  [get_bd_ports jtag_tdi] \
-  [get_bd_pins ariane_peripherals/jtag_tdi]
-  connect_bd_net -net jtag_tds_1  [get_bd_ports jtag_tms] \
-  [get_bd_pins ariane_peripherals/jtag_tms]
+  connect_bd_net -net ilconstant_0_dout  [get_bd_pins no_debug/dout] \
+  [get_bd_pins cpu_0/debug_req_irq]
   connect_bd_net -net led_concat_dout  [get_bd_pins led_concat/dout] \
   [get_bd_ports led]
   connect_bd_net -net main_clk_reset_gen_interconnect_aresetn  [get_bd_pins main_clk_reset_gen/interconnect_aresetn] \
@@ -1152,34 +1055,19 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   [get_bd_pins northbridge/aresetn] \
   [get_bd_pins xilinx_peripherals/s_axi_aresetn] \
   [get_bd_pins cpu_0/aresetn] \
-  [get_bd_ports tpm_spi_rst]
+  [get_bd_ports tpm_spi_rst] \
+  [get_bd_pins tpm_interface_wrappe_0/rst_ni]
   connect_bd_net -net mig_7series_0_init_calib_complete  [get_bd_pins mig_7series_0/init_calib_complete] \
   [get_bd_pins led_concat/In0]
-  connect_bd_net -net mig_7series_0_mmcm_locked  [get_bd_pins mig_7series_0/mmcm_locked] \
-  [get_bd_pins ariane_peripherals/ext_reset_in]
   connect_bd_net -net mig_7series_0_ui_clk_sync_rst  [get_bd_pins mig_7series_0/ui_clk_sync_rst] \
   [get_bd_pins reset_polarity_conv/Op1] \
   [get_bd_pins ariane_peripherals/ddr_reset_in]
   connect_bd_net -net ndmreset_polarity_conv_Res  [get_bd_pins ariane_peripherals/Res] \
   [get_bd_pins main_clk_reset_gen/ext_reset_in] \
   [get_bd_pins eth_reset/ext_reset_in]
-  connect_bd_net -net northcape_cap_ops_wr_0_cmt_reset_done  [get_bd_pins northbridge/cmt_reset_done] \
-  [get_bd_pins led_concat/In1]
-  connect_bd_net -net northcape_northbridge_tpm_spi_cs_n  [get_bd_pins northbridge/tpm_spi_cs_n] \
-  [get_bd_ports tpm_spi_cs_n]
-  connect_bd_net -net northcape_northbridge_tpm_spi_mosi  [get_bd_pins northbridge/tpm_spi_mosi] \
-  [get_bd_ports tpm_spi_mosi]
-  connect_bd_net -net northcape_northbridge_tpm_spi_sclk  [get_bd_pins northbridge/tpm_spi_sclk] \
-  [get_bd_ports tpm_spi_sclk]
-  connect_bd_net -net probe0_1  [get_bd_pins ariane_peripherals/plic_extra_irq] \
-  [get_bd_pins northbridge/probe0]
   connect_bd_net -net reset_polarity_conv_Res  [get_bd_pins reset_polarity_conv/Res] \
   [get_bd_pins mig_7series_0/aresetn] \
   [get_bd_pins northbridge/M00_ARESETN]
-  connect_bd_net -net skjold_allow_loader_task_id_spoofing_i_1  [get_bd_ports skjold_allow_loader_task_id_spoofing_i] \
-  [get_bd_pins northbridge/skjold_allow_loader_task_id_spoofing_i]
-  connect_bd_net -net skjold_tpm_access_i_1  [get_bd_ports skjold_tpm_access_i] \
-  [get_bd_pins northbridge/skjold_tpm_access_i]
   connect_bd_net -net spi_miso_1  [get_bd_ports spi_miso] \
   [get_bd_pins xilinx_peripherals/spi_miso]
   connect_bd_net -net sys_clk_i_1  [get_bd_pins clk_buf/BUFG_O] \
@@ -1193,7 +1081,8 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   [get_bd_pins northbridge/S00_ACLK] \
   [get_bd_pins xilinx_peripherals/ext_spi_clk] \
   [get_bd_ports eth_phy_ref_clk] \
-  [get_bd_pins cpu_0/aclk]
+  [get_bd_pins cpu_0/aclk] \
+  [get_bd_pins tpm_interface_wrappe_0/clk_i]
   connect_bd_net -net sys_pll_clk_100  [get_bd_pins sys_pll/clk_100] \
   [get_bd_pins xilinx_peripherals/s_axi_aclk] \
   [get_bd_pins eth_reset/slowest_sync_clk] \
@@ -1204,10 +1093,17 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   [get_bd_pins main_clk_reset_gen/dcm_locked] \
   [get_bd_pins ariane_peripherals/dcm_locked] \
   [get_bd_pins led_concat/In3]
+  connect_bd_net -net tpm_interface_wrappe_0_tpm_cs_o  [get_bd_pins tpm_interface_wrappe_0/tpm_cs_o] \
+  [get_bd_ports tpm_spi_cs_n]
+  connect_bd_net -net tpm_interface_wrappe_0_tpm_mosi_o  [get_bd_pins tpm_interface_wrappe_0/tpm_mosi_o] \
+  [get_bd_ports tpm_spi_mosi]
+  connect_bd_net -net tpm_interface_wrappe_0_tpm_sclk_o  [get_bd_pins tpm_interface_wrappe_0/tpm_sclk_o] \
+  [get_bd_ports tpm_spi_sclk]
   connect_bd_net -net tpm_spi_miso_1  [get_bd_ports tpm_spi_miso] \
-  [get_bd_pins northbridge/tpm_spi_miso]
+  [get_bd_pins tpm_interface_wrappe_0/tpm_miso_i]
   connect_bd_net -net xilinx_peripherals_led_o  [get_bd_pins xilinx_peripherals/led_o] \
-  [get_bd_pins led_concat/In2]
+  [get_bd_pins led_concat/In2] \
+  [get_bd_pins led_concat/In1]
   connect_bd_net -net xilinx_peripherals_spi_clk_o  [get_bd_pins xilinx_peripherals/spi_clk_o] \
   [get_bd_ports spi_clk_o]
   connect_bd_net -net xilinx_peripherals_spi_mosi  [get_bd_pins xilinx_peripherals/spi_mosi] \
@@ -1224,152 +1120,204 @@ proc create_hier_cell_ariane_peripherals { parentCell nameHier } {
   assign_bd_address -offset 0x20000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/axi_riscv_atomics_wr_0/m_axi_out] [get_bd_addr_segs xilinx_peripherals/axi_quad_spi_0/AXI_LITE/Reg] -force
   assign_bd_address -offset 0x10000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/axi_riscv_atomics_wr_0/m_axi_out] [get_bd_addr_segs xilinx_peripherals/axi_uart16550_0/S_AXI/Reg] -force
   assign_bd_address -offset 0x02000000 -range 0x00040000 -target_address_space [get_bd_addr_spaces ariane_peripherals/axi_riscv_atomics_wr_0/m_axi_out] [get_bd_addr_segs ariane_peripherals/clint_wrapper_verilog_0/s_axi_clint/reg0] -force
-  assign_bd_address -offset 0x00000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/axi_riscv_atomics_wr_0/m_axi_out] [get_bd_addr_segs ariane_peripherals/debug_module_wrapper_verilog_0/s_axi_dmi_jtag/reg0] -force
   assign_bd_address -offset 0x80000000 -range 0x10000000 -target_address_space [get_bd_addr_spaces ariane_peripherals/axi_riscv_atomics_wr_0/m_axi_out] [get_bd_addr_segs mig_7series_0/memmap/memaddr] -force
-  assign_bd_address -offset 0x0C000000 -range 0x04000000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs ariane_peripherals/ariane_peripherals_wrapper_verilog_0/s_axi_plic/reg0] -force
-  assign_bd_address -offset 0x18000000 -range 0x00040000 -with_name SEG_ariane_peripherals_wrapper_verilog_0_reg0_1 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs ariane_peripherals/ariane_peripherals_wrapper_verilog_0/s_axi_timer/reg0] -force
-  assign_bd_address -offset 0x00010000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs ariane_peripherals/axi_bram_ctrl_0/S_AXI/Mem0] -force
-  assign_bd_address -offset 0x40E00000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs xilinx_peripherals/axi_ethernetlite_0/S_AXI/Reg] -force
-  assign_bd_address -offset 0x20000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs xilinx_peripherals/axi_quad_spi_0/AXI_LITE/Reg] -force
-  assign_bd_address -offset 0x10000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs xilinx_peripherals/axi_uart16550_0/S_AXI/Reg] -force
-  assign_bd_address -offset 0x02000000 -range 0x00040000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs ariane_peripherals/clint_wrapper_verilog_0/s_axi_clint/reg0] -force
-  assign_bd_address -offset 0x00000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs ariane_peripherals/debug_module_wrapper_verilog_0/s_axi_dmi_jtag/reg0] -force
-  assign_bd_address -offset 0x80000000 -range 0x10000000 -target_address_space [get_bd_addr_spaces ariane_peripherals/debug_module_wrapper_verilog_0/m_axi_dmi_jtag] [get_bd_addr_segs mig_7series_0/memmap/memaddr] -force
+  assign_bd_address -offset 0x42000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces ariane_peripherals/axi_riscv_atomics_wr_0/m_axi_out] [get_bd_addr_segs tpm_interface_wrappe_0/s_axi_tpm/reg0] -force
 
   # Perform GUI Layout
   regenerate_bd_layout -layout_string {
    "ActiveEmotionalView":"Default View",
-   "Default View_ScaleFactor":"1.89465",
-   "Default View_TopLeft":"20768,1375",
-   "ExpandedHierarchyInLayout":"/xilinx_peripherals",
+   "Default View_ScaleFactor":"1.33972",
+   "Default View_TopLeft":"4579,567",
+   "ExpandedHierarchyInLayout":"",
    "guistr":"# # String gsaved with Nlview 7.8.0 2024-04-26 e1825d835c VDI=44 GEI=38 GUI=JA:21.0 TLS
 #  -string -flagsOSRD
-preplace port usb_uart -pg 1 -lvl 10 -x 21850 -y 1440 -defaultsOSRD
-preplace port ddr3_sdram -pg 1 -lvl 10 -x 21850 -y 770 -defaultsOSRD
-preplace port eth_mii -pg 1 -lvl 10 -x 21850 -y 1900 -defaultsOSRD
-preplace port eth_mdio_mdc -pg 1 -lvl 10 -x 21850 -y 2120 -defaultsOSRD
-preplace port port-id_sys_clk_i -pg 1 -lvl 0 -x -60 -y 1820 -defaultsOSRD
-preplace port port-id_cpu_resetn -pg 1 -lvl 0 -x -60 -y 1690 -defaultsOSRD
-preplace port port-id_jtag_tdo -pg 1 -lvl 10 -x 21850 -y 1290 -defaultsOSRD
-preplace port port-id_jtag_tck -pg 1 -lvl 0 -x -60 -y 1090 -defaultsOSRD
-preplace port port-id_jtag_tms -pg 1 -lvl 0 -x -60 -y 1190 -defaultsOSRD
-preplace port port-id_jtag_tdi -pg 1 -lvl 0 -x -60 -y 1210 -defaultsOSRD
-preplace port port-id_eth_phy_ref_clk -pg 1 -lvl 10 -x 21850 -y 1330 -defaultsOSRD
-preplace port port-id_skjold_tpm_access_i -pg 1 -lvl 0 -x -60 -y 1880 -defaultsOSRD
-preplace port port-id_skjold_allow_loader_task_id_spoofing_i -pg 1 -lvl 0 -x -60 -y 1900 -defaultsOSRD
-preplace port port-id_tpm_spi_miso -pg 1 -lvl 0 -x -60 -y 1920 -defaultsOSRD
-preplace port port-id_tpm_spi_mosi -pg 1 -lvl 10 -x 21850 -y 710 -defaultsOSRD
-preplace port port-id_tpm_spi_sclk -pg 1 -lvl 10 -x 21850 -y 690 -defaultsOSRD
-preplace port port-id_spi_mosi -pg 1 -lvl 10 -x 21850 -y 2240 -defaultsOSRD
-preplace port port-id_spi_clk_o -pg 1 -lvl 10 -x 21850 -y 2280 -defaultsOSRD
-preplace port port-id_spi_miso -pg 1 -lvl 0 -x -60 -y 2460 -defaultsOSRD
-preplace portBus led -pg 1 -lvl 10 -x 21850 -y 1010 -defaultsOSRD
-preplace portBus tpm_spi_rst -pg 1 -lvl 10 -x 21850 -y 1200 -defaultsOSRD
-preplace portBus tpm_spi_cs_n -pg 1 -lvl 10 -x 21850 -y 670 -defaultsOSRD
-preplace portBus spi_ss -pg 1 -lvl 10 -x 21850 -y 2260 -defaultsOSRD
-preplace inst mig_7series_0 -pg 1 -lvl 9 -x 21105 -y 810 -defaultsOSRD
-preplace inst sys_pll -pg 1 -lvl 2 -x 390 -y 1790 -defaultsOSRD
-preplace inst reset_polarity_conv -pg 1 -lvl 4 -x 1080 -y 1490 -defaultsOSRD
-preplace inst main_clk_reset_gen -pg 1 -lvl 3 -x 730 -y 1630 -defaultsOSRD
-preplace inst ariane_peripherals -pg 1 -lvl 6 -x 2740 -y 1200 -defaultsOSRD
-preplace inst northbridge -pg 1 -lvl 8 -x 9086 -y 394 -defaultsOSRD
-preplace inst xilinx_peripherals -pg 1 -lvl 9 -x 21105 -y 1484 -defaultsOSRD
-preplace inst cpu_0 -pg 1 -lvl 5 -x 1770 -y 470 -defaultsOSRD
-preplace inst clk_buf -pg 1 -lvl 1 -x 140 -y 1820 -defaultsOSRD
-preplace inst eth_reset -pg 1 -lvl 5 -x 1770 -y 1750 -defaultsOSRD
-preplace inst led_concat -pg 1 -lvl 9 -x 21105 -y 1010 -defaultsOSRD
-preplace inst mem_ready -pg 1 -lvl 7 -x 7406 -y 1340 -defaultsOSRD
-preplace inst xilinx_peripherals|freeze_tieoff -pg 1 -lvl 1 -x 21155 -y 1414 -defaultsOSRD
-preplace inst xilinx_peripherals|axi_uart16550_0 -pg 1 -lvl 2 -x 21425 -y 1504 -defaultsOSRD
-preplace inst xilinx_peripherals|axi_ethernetlite_0 -pg 1 -lvl 1 -x 21155 -y 1914 -defaultsOSRD
-preplace inst xilinx_peripherals|interrupt_sync_fast_0 -pg 1 -lvl 2 -x 21425 -y 2044 -defaultsOSRD
-preplace inst xilinx_peripherals|axi_quad_spi_0 -pg 1 -lvl 2 -x 21425 -y 1784 -defaultsOSRD
-preplace inst xilinx_peripherals|led_0 -pg 1 -lvl 2 -x 21425 -y 1634 -defaultsOSRD
-preplace netloc In2_1 1 5 5 2490 -6 NJ -6 N -6 NJ -6 21820
-preplace netloc In4_1 1 5 5 2510 4 NJ 4 N 4 NJ 4 21810
-preplace netloc M00_ACLK_1 1 7 3 8826 1100 NJ 1100 21790
-preplace netloc ariane_peripherals_peripheral_aresetn 1 2 5 550 1740 NJ 1740 1550 740 NJ 740 2920
-preplace netloc ariane_peripherals_wrapper_verilog_0_irq_out 1 4 3 1490 330 NJ 330 2960
-preplace netloc axi_uart16550_0_ip2intc_irpt 1 5 5 2550 44 NJ 44 N 44 NJ 44 21800
-preplace netloc clint_wrapper_verilog_0_ipi_o 1 4 3 1590 350 NJ 350 2940
-preplace netloc clint_wrapper_verilog_0_timer_irq_o 1 4 3 1600 360 NJ 360 2930
-preplace netloc cpu_0_m_axi_cpu_awatop 1 5 1 2390 480n
-preplace netloc cpu_resetn_1 1 0 9 NJ 1690 300 1530 NJ 1530 920J 1550 NJ 1550 2370 800 NJ 800 8786 1010 9360J
-preplace netloc debug_module_wrapper_verilog_0_debug_req_irq 1 4 3 1580 340 NJ 340 2950
-preplace netloc debug_module_wrapper_verilog_0_jtag_tdo 1 6 4 2980J 1280 7500 1290 NJ 1290 NJ
-preplace netloc eth_reset_interconnect_aresetn 1 5 3 2480J 910 N 910 8766
-preplace netloc eth_reset_peripheral_aresetn 1 5 4 2420 790 NJ 790 7510 1532 9360J
-preplace netloc ilconstant_0_dout 1 7 1 8726 404n
-preplace netloc jtag_tck_1 1 0 6 10J 1400 NJ 1400 520J 1410 NJ 1410 NJ 1410 2440J
-preplace netloc jtag_tdi_1 1 0 6 -40J 1420 NJ 1420 480J 1430 NJ 1430 NJ 1430 2470J
-preplace netloc jtag_tds_1 1 0 6 -10J 1410 NJ 1410 510J 1420 NJ 1420 NJ 1420 2450J
-preplace netloc led_concat_dout 1 9 1 NJ 1010
-preplace netloc main_clk_reset_gen_interconnect_aresetn 1 3 5 900J 1320 1490 730 NJ 730 N 730 7510
-preplace netloc main_clk_reset_gen_peripheral_aresetn 1 3 7 910J 1330 1480 750 2430 750 N 750 8776 1280 20845J 1280 21830
-preplace netloc mig_7series_0_init_calib_complete 1 8 2 20865 910 21760
-preplace netloc mig_7series_0_mmcm_locked 1 5 5 2500 780 NJ 780 7540 1110 NJ 1110 21770
-preplace netloc mig_7series_0_ui_clk_sync_rst 1 3 7 930 1560 NJ 1560 2400 810 NJ 810 8756 1020 9350J 710 21760
-preplace netloc ndmreset_polarity_conv_Res 1 2 5 560 1730 NJ 1730 1570 770 NJ 770 2910
-preplace netloc northcape_cap_ops_wr_0_cmt_reset_done 1 8 1 9420 344n
-preplace netloc northcape_northbridge_tpm_spi_cs_n 1 8 2 20865J 670 NJ
-preplace netloc northcape_northbridge_tpm_spi_mosi 1 8 2 9390J 700 21830J
-preplace netloc northcape_northbridge_tpm_spi_sclk 1 8 2 9450J 690 NJ
-preplace netloc probe0_1 1 6 2 2990 770 7540
-preplace netloc reset_polarity_conv_Res 1 4 5 1540 760 NJ 760 N 760 8816 1030 9410J
-preplace netloc skjold_allow_loader_task_id_spoofing_i_1 1 0 8 -30J 1340 NJ 1340 NJ 1340 NJ 1340 1510J 820 NJ 820 NJ 820 8746
-preplace netloc skjold_tpm_access_i_1 1 0 8 -20J 1360 NJ 1360 NJ 1360 NJ 1360 1530J 850 1940J 830 NJ 830 8736
-preplace netloc spi_miso_1 1 0 9 20J 1390 NJ 1390 NJ 1390 NJ 1390 1580J 880 2360J 860 NJ 860 7490 1552 9350J
-preplace netloc sys_clk_i_1 1 1 8 290 1350 NJ 1350 NJ 1350 1520J 840 NJ 840 NJ 840 7530 1040 9400
-preplace netloc sys_clk_i_2 1 0 1 NJ 1820
-preplace netloc sys_pll_clk_25 1 2 8 500 1370 NJ 1370 1500 860 2350 870 N 870 8716 1330 20835 1330 NJ
-preplace netloc sys_pll_clk_100 1 2 7 NJ 1790 930J 1720 1600 900 2410J 890 N 890 8806 1512 9370J
-preplace netloc sys_pll_clk_200 1 2 7 530J 1400 NJ 1400 1590J 890 2380J 880 NJ 880 7520 1050 9390
-preplace netloc sys_pll_locked 1 2 7 540 1750 920J 1650 NJ 1650 2460 900 NJ 900 7500 1060 20875
-preplace netloc tpm_spi_miso_1 1 0 8 0J 1380 NJ 1380 NJ 1380 NJ 1380 1560J 870 1950J 850 NJ 850 8796
-preplace netloc xilinx_peripherals_led_o 1 8 2 20875 920 21780
-preplace netloc xilinx_peripherals_spi_clk_o 1 9 1 21760J 2144n
-preplace netloc xilinx_peripherals_spi_mosi 1 9 1 21810J 2104n
-preplace netloc xilinx_peripherals_spi_ss 1 9 1 21790J 2124n
-preplace netloc S01_AXI_1 1 6 2 2980 214 7650J
-preplace netloc S_AXI_1 1 5 4 2520 14 NJ 14 N 14 9450
-preplace netloc axi_interconnect_0_M00_AXI 1 8 1 20875 124n
-preplace netloc axi_interconnect_0_M02_AXI 1 5 4 2530 24 NJ 24 N 24 9430
-preplace netloc axi_interconnect_0_M03_AXI 1 5 4 2560 54 NJ 54 N 54 9350
-preplace netloc axi_interconnect_0_M04_AXI 1 5 4 2570 64 NJ 64 N 64 9380
-preplace netloc axi_interconnect_0_M05_AXI 1 5 4 2540 34 NJ 34 N 34 9420
-preplace netloc axi_riscv_atomics_wr_0_m_axi_out 1 6 2 2970 194 7660
-preplace netloc axi_uart16550_0_UART 1 9 1 21830J 1440n
-preplace netloc cpu_0_m_axi_cpu 1 5 1 2440 460n
-preplace netloc mig_7series_0_DDR3 1 9 1 NJ 770
-preplace netloc northcape_northbridge_M06_AXI 1 8 1 9380 284n
-preplace netloc northcape_northbridge_M07_AXI 1 8 1 20855 224n
-preplace netloc northcape_northbridge_M_AXI 1 8 1 9430 264n
-preplace netloc xilinx_peripherals_eth_mdio_mdc 1 9 1 21830J 1914n
-preplace netloc xilinx_peripherals_eth_mii 1 9 1 21830J 1894n
-preplace netloc xilinx_peripherals|axi_ethernetlite_0_ip2intc_irpt 1 1 1 21275 1934n
-preplace netloc xilinx_peripherals|axi_quad_spi_0_io0_o 1 2 1 21595 1754n
-preplace netloc xilinx_peripherals|axi_quad_spi_0_ip2intc_irpt 1 2 1 21585 1834n
-preplace netloc xilinx_peripherals|axi_quad_spi_0_sck_o 1 2 1 21575 1794n
-preplace netloc xilinx_peripherals|axi_quad_spi_0_ss_o 1 2 1 21565 1814n
-preplace netloc xilinx_peripherals|axi_uart16550_0_ip2intc_irpt 1 2 1 21615 1514n
-preplace netloc xilinx_peripherals|freeze_tieoff_dout 1 1 1 21275J 1414n
-preplace netloc xilinx_peripherals|interrupt_sync_fast_0_irq_slow_o 1 2 1 N 2044
-preplace netloc xilinx_peripherals|main_clk_reset_gen_peripheral_aresetn 1 0 2 NJ 1994 21295
-preplace netloc xilinx_peripherals|s_axi_aclk_1 1 0 2 21025 2004 N
-preplace netloc xilinx_peripherals|s_axi_aresetn1_1 1 0 2 21035 2024 N
-preplace netloc xilinx_peripherals|spi_miso_1 1 0 3 NJ 2144 NJ 2144 21555
-preplace netloc xilinx_peripherals|sys_pll_clk_25 1 0 2 NJ 1774 21285
-preplace netloc xilinx_peripherals|xlconstant_0_dout 1 2 1 21605 1634n
-preplace netloc xilinx_peripherals|Conn1 1 1 2 N 1894 NJ
-preplace netloc xilinx_peripherals|Conn2 1 1 2 N 1914 NJ
-preplace netloc xilinx_peripherals|Conn3 1 0 2 NJ 1754 N
-preplace netloc xilinx_peripherals|S_AXI1_1 1 0 1 21025 1734n
-preplace netloc xilinx_peripherals|axi_uart16550_0_UART 1 2 1 N 1494
-preplace netloc xilinx_peripherals|northcape_northbridge_M07_AXI 1 0 2 NJ 1474 N
-levelinfo -pg 1 -60 140 390 730 1080 1770 2740 7406 9086 21105 21850
-levelinfo -hier xilinx_peripherals * 21155 21425 *
-pagesize -pg 1 -db -bbox -sgen -390 -20 22020 4340
-pagesize -hier xilinx_peripherals -db -bbox -sgen 20995 1364 21645 2154
+preplace port usb_uart -pg 1 -lvl 7 -x 5430 -y 250 -defaultsOSRD
+preplace port ddr3_sdram -pg 1 -lvl 7 -x 5430 -y 1410 -defaultsOSRD
+preplace port eth_mii -pg 1 -lvl 7 -x 5430 -y 650 -defaultsOSRD
+preplace port eth_mdio_mdc -pg 1 -lvl 7 -x 5430 -y 670 -defaultsOSRD
+preplace port port-id_sys_clk_i -pg 1 -lvl 0 -x -20 -y 1370 -defaultsOSRD
+preplace port port-id_cpu_resetn -pg 1 -lvl 0 -x -20 -y 1260 -defaultsOSRD
+preplace port port-id_eth_phy_ref_clk -pg 1 -lvl 7 -x 5430 -y 1300 -defaultsOSRD
+preplace port port-id_tpm_spi_miso -pg 1 -lvl 0 -x -20 -y 1470 -defaultsOSRD
+preplace port port-id_tpm_spi_mosi -pg 1 -lvl 7 -x 5430 -y 1230 -defaultsOSRD
+preplace port port-id_tpm_spi_sclk -pg 1 -lvl 7 -x 5430 -y 1210 -defaultsOSRD
+preplace port port-id_spi_mosi -pg 1 -lvl 7 -x 5430 -y 860 -defaultsOSRD
+preplace port port-id_spi_clk_o -pg 1 -lvl 7 -x 5430 -y 900 -defaultsOSRD
+preplace port port-id_spi_miso -pg 1 -lvl 0 -x -20 -y 1450 -defaultsOSRD
+preplace portBus led -pg 1 -lvl 7 -x 5430 -y 1020 -defaultsOSRD
+preplace portBus tpm_spi_rst -pg 1 -lvl 7 -x 5430 -y 1320 -defaultsOSRD
+preplace portBus tpm_spi_cs_n -pg 1 -lvl 7 -x 5430 -y 1190 -defaultsOSRD
+preplace portBus spi_ss -pg 1 -lvl 7 -x 5430 -y 880 -defaultsOSRD
+preplace inst mig_7series_0 -pg 1 -lvl 6 -x 4710 -y 1450 -defaultsOSRD
+preplace inst sys_pll -pg 1 -lvl 2 -x 380 -y 1360 -defaultsOSRD
+preplace inst reset_polarity_conv -pg 1 -lvl 3 -x 700 -y 1370 -defaultsOSRD
+preplace inst main_clk_reset_gen -pg 1 -lvl 5 -x 2820 -y 1130 -defaultsOSRD
+preplace inst ariane_peripherals -pg 1 -lvl 4 -x 1330 -y 330 -defaultsOSRD
+preplace inst northbridge -pg 1 -lvl 5 -x 2820 -y 180 -defaultsOSRD
+preplace inst xilinx_peripherals -pg 1 -lvl 6 -x 4710 -y 240 -defaultsOSRD
+preplace inst cpu_0 -pg 1 -lvl 3 -x 700 -y 740 -defaultsOSRD
+preplace inst clk_buf -pg 1 -lvl 1 -x 140 -y 1370 -defaultsOSRD
+preplace inst eth_reset -pg 1 -lvl 3 -x 700 -y 1210 -defaultsOSRD
+preplace inst led_concat -pg 1 -lvl 6 -x 4710 -y 1020 -defaultsOSRD
+preplace inst tpm_interface_wrappe_0 -pg 1 -lvl 6 -x 4710 -y 1210 -defaultsOSRD
+preplace inst no_debug -pg 1 -lvl 1 -x 140 -y 790 -defaultsOSRD
+preplace inst ariane_peripherals|axi_riscv_atomics_wr_0 -pg 1 -lvl 2 -x 1710 -y 450 -defaultsOSRD
+preplace inst ariane_peripherals|clint_wrapper_verilog_0 -pg 1 -lvl 3 -x 2150 -y 860 -defaultsOSRD
+preplace inst ariane_peripherals|ariane_peripherals_wrapper_verilog_0 -pg 1 -lvl 3 -x 2150 -y 410 -defaultsOSRD
+preplace inst ariane_peripherals|awatop_tieoff -pg 1 -lvl 2 -x 1710 -y 900 -defaultsOSRD
+preplace inst ariane_peripherals|dummy_irq_tieoff -pg 1 -lvl 1 -x 1320 -y 480 -defaultsOSRD
+preplace inst ariane_peripherals|irq_concat -pg 1 -lvl 2 -x 1710 -y 700 -defaultsOSRD
+preplace inst ariane_peripherals|dm_resetgen -pg 1 -lvl 2 -x 1710 -y 1090 -defaultsOSRD
+preplace inst ariane_peripherals|axi_register_slice_0 -pg 1 -lvl 3 -x 2150 -y 590 -defaultsOSRD
+preplace inst ariane_peripherals|bootrom_wrapper_0 -pg 1 -lvl 3 -x 2150 -y 190 -defaultsOSRD
+preplace inst ariane_peripherals|axi_bram_ctrl_0 -pg 1 -lvl 2 -x 1710 -y 260 -defaultsOSRD
+preplace inst ariane_peripherals|irq_tieoff -pg 1 -lvl 1 -x 1320 -y 770 -defaultsOSRD
+preplace inst northbridge|axi_crossbar_0 -pg 1 -lvl 1 -x 2900 -y 200 -defaultsOSRD
+preplace inst northbridge|axi_clock_converter_0 -pg 1 -lvl 4 -x 4030 -y 710 -defaultsOSRD
+preplace inst northbridge|axi_protocol_convert_0 -pg 1 -lvl 4 -x 4030 -y 250 -defaultsOSRD
+preplace inst northbridge|axi_dwidth_converter_2 -pg 1 -lvl 3 -x 3640 -y 430 -defaultsOSRD
+preplace inst northbridge|axi_dwidth_converter_4 -pg 1 -lvl 2 -x 3280 -y 320 -defaultsOSRD
+preplace inst northbridge|axi_protocol_convert_5 -pg 1 -lvl 3 -x 3640 -y 570 -defaultsOSRD
+preplace inst northbridge|axi_clock_converter_1 -pg 1 -lvl 4 -x 4030 -y 890 -defaultsOSRD
+preplace inst northbridge|axi_protocol_convert_2 -pg 1 -lvl 3 -x 3640 -y 260 -defaultsOSRD
+preplace inst northbridge|axi_dwidth_converter_0 -pg 1 -lvl 4 -x 4030 -y 530 -defaultsOSRD
+preplace inst northbridge|axi_protocol_convert_1 -pg 1 -lvl 4 -x 4030 -y 390 -defaultsOSRD
+preplace inst xilinx_peripherals|freeze_tieoff -pg 1 -lvl 1 -x 4760 -y 170 -defaultsOSRD
+preplace inst xilinx_peripherals|axi_uart16550_0 -pg 1 -lvl 2 -x 5030 -y 260 -defaultsOSRD
+preplace inst xilinx_peripherals|axi_ethernetlite_0 -pg 1 -lvl 1 -x 4760 -y 670 -defaultsOSRD
+preplace inst xilinx_peripherals|interrupt_sync_fast_0 -pg 1 -lvl 2 -x 5030 -y 800 -defaultsOSRD
+preplace inst xilinx_peripherals|axi_quad_spi_0 -pg 1 -lvl 2 -x 5030 -y 540 -defaultsOSRD
+preplace inst xilinx_peripherals|led_0 -pg 1 -lvl 2 -x 5030 -y 390 -defaultsOSRD
+preplace netloc In2_1 1 3 4 1030 1300 NJ 1300 4340J 1310 5380
+preplace netloc In4_1 1 3 4 1040 1200 2560J 1030 4390J 1110 5400
+preplace netloc M00_ACLK_1 1 4 3 2590 1340 NJ 1340 5390
+preplace netloc ariane_peripherals_wrapper_verilog_0_irq_out 1 2 3 510 1520 NJ 1520 2440
+preplace netloc axi_uart16550_0_ip2intc_irpt 1 3 4 1020 1330 NJ 1330 NJ 1330 5410
+preplace netloc clint_wrapper_verilog_0_ipi_o 1 2 3 520 70 NJ 70 2440
+preplace netloc clint_wrapper_verilog_0_timer_irq_o 1 2 3 530 1310 NJ 1310 2450
+preplace netloc cpu_0_m_axi_cpu_awatop 1 3 1 890 570n
+preplace netloc cpu_resetn_1 1 0 6 NJ 1260 270 1510 NJ 1510 980 1430 NJ 1430 NJ
+preplace netloc eth_reset_interconnect_aresetn 1 3 2 990 1220 2550J
+preplace netloc eth_reset_peripheral_aresetn 1 3 3 NJ 1250 NJ 1250 4410
+preplace netloc led_concat_dout 1 6 1 NJ 1020
+preplace netloc main_clk_reset_gen_interconnect_aresetn 1 4 2 2600 1240 4340
+preplace netloc main_clk_reset_gen_peripheral_aresetn 1 2 5 530 550 960 80 2580 1000 4440 1320 NJ
+preplace netloc mig_7series_0_init_calib_complete 1 5 2 4470 1120 5400
+preplace netloc mig_7series_0_ui_clk_sync_rst 1 2 5 530 1440 1000 1350 NJ 1350 NJ 1350 5370
+preplace netloc ndmreset_polarity_conv_Res 1 2 3 520 1490 NJ 1490 2460
+preplace netloc reset_polarity_conv_Res 1 3 3 NJ 1370 2570 1420 4340J
+preplace netloc spi_miso_1 1 0 6 NJ 1450 280J 1460 470J 1500 NJ 1500 NJ 1500 4450J
+preplace netloc sys_clk_i_1 1 1 5 290 1470 NJ 1470 NJ 1470 NJ 1470 N
+preplace netloc sys_clk_i_2 1 0 1 NJ 1370
+preplace netloc sys_pll_clk_25 1 2 5 490 430 970 90 2530 1020 4460 1300 NJ
+preplace netloc sys_pll_clk_100 1 2 4 500 1460 NJ 1460 2540 1010 4340
+preplace netloc sys_pll_clk_200 1 2 4 480J 1450 NJ 1450 NJ 1450 N
+preplace netloc sys_pll_locked 1 2 4 470J 1430 950 1210 2580 1230 4420
+preplace netloc tpm_spi_miso_1 1 0 6 NJ 1470 260J 1480 NJ 1480 1010J 1260 NJ 1260 4470J
+preplace netloc xilinx_peripherals_led_o 1 5 2 4480 930 5370
+preplace netloc xilinx_peripherals_spi_clk_o 1 6 1 NJ 900
+preplace netloc xilinx_peripherals_spi_mosi 1 6 1 NJ 860
+preplace netloc xilinx_peripherals_spi_ss 1 6 1 NJ 880
+preplace netloc tpm_interface_wrappe_0_tpm_cs_o 1 6 1 NJ 1190
+preplace netloc tpm_interface_wrappe_0_tpm_sclk_o 1 6 1 NJ 1210
+preplace netloc tpm_interface_wrappe_0_tpm_mosi_o 1 6 1 NJ 1230
+preplace netloc ilconstant_0_dout 1 1 2 NJ 790 NJ
+preplace netloc S_AXI_1 1 3 3 980 10 NJ 10 4370
+preplace netloc axi_interconnect_0_M00_AXI 1 5 1 4380 100n
+preplace netloc axi_interconnect_0_M02_AXI 1 3 3 1020 20 NJ 20 4340
+preplace netloc axi_interconnect_0_M04_AXI 1 3 3 1030 30 NJ 30 4350
+preplace netloc axi_interconnect_0_M05_AXI 1 3 3 1040 40 NJ 40 4360
+preplace netloc axi_riscv_atomics_wr_0_m_axi_out 1 4 1 2460 180n
+preplace netloc axi_uart16550_0_UART 1 6 1 NJ 250
+preplace netloc cpu_0_m_axi_cpu 1 3 1 870 290n
+preplace netloc mig_7series_0_DDR3 1 6 1 NJ 1410
+preplace netloc northcape_northbridge_M06_AXI 1 5 1 4350 510n
+preplace netloc northcape_northbridge_M07_AXI 1 5 1 4450 180n
+preplace netloc northcape_northbridge_M_AXI 1 5 1 4340 490n
+preplace netloc xilinx_peripherals_eth_mdio_mdc 1 6 1 NJ 670
+preplace netloc xilinx_peripherals_eth_mii 1 6 1 NJ 650
+preplace netloc northbridge_M_AXI1 1 5 1 4400 550n
+preplace netloc ariane_peripherals|In0_1 1 0 2 NJ 630 N
+preplace netloc ariane_peripherals|In1_1 1 0 2 NJ 650 N
+preplace netloc ariane_peripherals|In4_1 1 0 2 NJ 710 N
+preplace netloc ariane_peripherals|ariane_peripherals_wrapper_verilog_0_irq_out 1 3 1 2310 410n
+preplace netloc ariane_peripherals|aux_reset_in_1 1 0 2 NJ 1070 N
+preplace netloc ariane_peripherals|awatop_tieoff_dout 1 2 1 1980 450n
+preplace netloc ariane_peripherals|axi_bram_ctrl_0_bram_addr_a 1 2 1 1910 210n
+preplace netloc ariane_peripherals|axi_bram_ctrl_0_bram_en_a 1 2 1 1900 190n
+preplace netloc ariane_peripherals|bootrom_wrapper_0_rdata_o 1 2 2 NJ 270 2310
+preplace netloc ariane_peripherals|clint_wrapper_verilog_0_ipi_o 1 3 1 N 870
+preplace netloc ariane_peripherals|clint_wrapper_verilog_0_timer_irq_o 1 3 1 N 850
+preplace netloc ariane_peripherals|cpu_0_m_axi_cpu_awatop 1 0 2 1230J 420 1430
+preplace netloc ariane_peripherals|cpu_resetn_1 1 0 2 NJ 410 1420J
+preplace netloc ariane_peripherals|dcm_locked_1 1 0 2 NJ 1050 1410
+preplace netloc ariane_peripherals|dummy_irq_tieoff_dout 1 1 1 1490J 470n
+preplace netloc ariane_peripherals|main_clk_reset_gen_peripheral_aresetn 1 0 3 NJ 550 1480 550 1970
+preplace netloc ariane_peripherals|proc_sys_reset_0_peripheral_aresetn 1 2 2 1990 770 NJ
+preplace netloc ariane_peripherals|sys_pll_clk_25 1 0 3 1200J 400 1500 160 1950
+preplace netloc ariane_peripherals|xlconcat_0_dout 1 2 1 1960 430n
+preplace netloc ariane_peripherals|ilconstant_0_dout 1 1 1 1520 670n
+preplace netloc ariane_peripherals|S_AXI_1 1 0 2 1220J 300 1420
+preplace netloc ariane_peripherals|axi_interconnect_0_M02_AXI 1 0 3 1210J 320 1510J 350 1910J
+preplace netloc ariane_peripherals|axi_interconnect_0_M04_AXI 1 0 3 NJ 330 1410J 170 1920J
+preplace netloc ariane_peripherals|axi_interconnect_0_M05_AXI 1 0 3 1200J 150 NJ 150 1980
+preplace netloc ariane_peripherals|axi_register_slice_0_M_AXI 1 3 1 N 590
+preplace netloc ariane_peripherals|axi_riscv_atomics_wr_0_m_axi_out 1 2 1 1900 440n
+preplace netloc ariane_peripherals|cpu_0_m_axi_cpu 1 0 2 1230J 310 1520J
+preplace netloc northbridge|M00_ACLK_1 1 0 4 NJ 670 NJ 670 NJ 670 3800
+preplace netloc northbridge|M00_ARESETN_1 1 0 4 NJ 750 NJ 750 NJ 750 NJ
+preplace netloc northbridge|m_axi_aclk_1 1 0 4 NJ 910 NJ 910 NJ 910 N
+preplace netloc northbridge|m_axi_aresetn_1 1 0 4 NJ 930 NJ 930 NJ 930 N
+preplace netloc northbridge|main_clk_reset_gen_interconnect_aresetn 1 0 4 NJ 650 NJ 650 NJ 650 3850
+preplace netloc northbridge|main_clk_reset_gen_peripheral_aresetn 1 0 4 2750 350 3120 410 3450 170 3830
+preplace netloc northbridge|sys_pll_clk_25 1 0 4 2760 340 3110 420 3480 180 3820
+preplace netloc northbridge|axi_clock_converter_0_M_AXI 1 4 1 4200 100n
+preplace netloc northbridge|axi_clock_converter_1_M_AXI 1 4 1 4220 510n
+preplace netloc northbridge|axi_crossbar_0_M00_AXI 1 1 3 N 120 NJ 120 3870J
+preplace netloc northbridge|axi_crossbar_0_M01_AXI 1 1 1 3050 140n
+preplace netloc northbridge|axi_crossbar_0_M02_AXI 1 1 4 3040 130 NJ 130 NJ 130 4190J
+preplace netloc northbridge|axi_crossbar_0_M04_AXI 1 1 4 3060 140 NJ 140 NJ 140 NJ
+preplace netloc northbridge|axi_crossbar_0_M05_AXI 1 1 4 3080 160 NJ 160 NJ 160 NJ
+preplace netloc northbridge|axi_crossbar_0_M06_AXI 1 1 2 NJ 240 NJ
+preplace netloc northbridge|axi_crossbar_0_M07_AXI 1 1 2 3100J 230 3470J
+preplace netloc northbridge|axi_crossbar_0_M08_AXI 1 1 4 3090J 150 NJ 150 NJ 150 4220J
+preplace netloc northbridge|axi_dwidth_converter_0_M_AXI 1 4 1 N 530
+preplace netloc northbridge|axi_dwidth_converter_2_M_AXI 1 3 1 3840 230n
+preplace netloc northbridge|axi_dwidth_converter_4_M_AXI 1 2 1 3440 320n
+preplace netloc northbridge|axi_protocol_convert_0_M_AXI 1 4 1 4210 180n
+preplace netloc northbridge|axi_protocol_convert_2_M_AXI 1 3 1 3860 260n
+preplace netloc northbridge|axi_protocol_convert_5_M_AXI 1 3 1 3810 570n
+preplace netloc northbridge|axi_riscv_atomics_wr_0_m_axi_out 1 0 1 N 180
+preplace netloc northbridge|Conn1 1 4 1 4190 390n
+preplace netloc northbridge|axi_crossbar_0_M03_AXI 1 1 3 3070J 400 3460J 350 3850
+preplace netloc xilinx_peripherals|axi_ethernetlite_0_ip2intc_irpt 1 1 1 4880 690n
+preplace netloc xilinx_peripherals|axi_quad_spi_0_io0_o 1 2 1 5200 510n
+preplace netloc xilinx_peripherals|axi_quad_spi_0_ip2intc_irpt 1 2 1 5190 590n
+preplace netloc xilinx_peripherals|axi_quad_spi_0_sck_o 1 2 1 5180 550n
+preplace netloc xilinx_peripherals|axi_quad_spi_0_ss_o 1 2 1 5170 570n
+preplace netloc xilinx_peripherals|axi_uart16550_0_ip2intc_irpt 1 2 1 5220 270n
+preplace netloc xilinx_peripherals|freeze_tieoff_dout 1 1 1 4880J 170n
+preplace netloc xilinx_peripherals|interrupt_sync_fast_0_irq_slow_o 1 2 1 N 800
+preplace netloc xilinx_peripherals|main_clk_reset_gen_peripheral_aresetn 1 0 2 NJ 750 4900
+preplace netloc xilinx_peripherals|s_axi_aclk_1 1 0 2 4630 760 NJ
+preplace netloc xilinx_peripherals|s_axi_aresetn1_1 1 0 2 4640 780 NJ
+preplace netloc xilinx_peripherals|spi_miso_1 1 0 3 NJ 900 NJ 900 5160
+preplace netloc xilinx_peripherals|sys_pll_clk_25 1 0 2 NJ 530 4890
+preplace netloc xilinx_peripherals|xlconstant_0_dout 1 2 1 5210 390n
+preplace netloc xilinx_peripherals|Conn1 1 1 2 NJ 650 NJ
+preplace netloc xilinx_peripherals|Conn2 1 1 2 NJ 670 NJ
+preplace netloc xilinx_peripherals|Conn3 1 0 2 NJ 510 N
+preplace netloc xilinx_peripherals|S_AXI1_1 1 0 1 4630 490n
+preplace netloc xilinx_peripherals|axi_uart16550_0_UART 1 2 1 N 250
+preplace netloc xilinx_peripherals|northcape_northbridge_M07_AXI 1 0 2 NJ 230 N
+levelinfo -pg 1 -20 140 380 700 1330 2820 4710 5430
+levelinfo -hier ariane_peripherals * 1320 1710 2150 *
+levelinfo -hier northbridge * 2900 3280 3640 4030 *
+levelinfo -hier xilinx_peripherals * 4760 5030 *
+pagesize -pg 1 -db -bbox -sgen -160 0 5600 1540
+pagesize -hier ariane_peripherals -db -bbox -sgen 1170 120 2340 1180
+pagesize -hier northbridge -db -bbox -sgen 2720 70 4250 980
+pagesize -hier xilinx_peripherals -db -bbox -sgen 4600 120 5250 910
 "
 }
 

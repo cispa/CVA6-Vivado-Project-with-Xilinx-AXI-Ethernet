@@ -53,6 +53,31 @@
     output wire ``name``_rvalid, \
     input wire ``name``_rready
 
+
+`define AXI_LITE_INTERFACE_MODULE_INPUT(name)    \
+    /* AW Channel  */ \
+    input wire [AXI_ADDR_WIDTH - 1 : 0] ``name``_awaddr, \
+    input wire ``name``_awvalid, \
+    output wire  ``name``_awready, \
+    /* W Channel */\
+    input wire [AXI_DATA_WIDTH - 1 : 0] ``name``_wdata, \
+    input wire [AXI_DATA_WIDTH/8 - 1 : 0] ``name``_wstrb, \
+    input wire ``name``_wvalid, \
+    output wire ``name``_wready, \
+    /* B Channel */\
+    output wire [1 : 0] ``name``_bresp, \
+    output wire ``name``_bvalid, \
+    input wire ``name``_bready, \
+    /* AR Channel*/ \
+    input wire [AXI_ADDR_WIDTH - 1 : 0] ``name``_araddr, \
+    input wire  ``name``_arvalid, \
+    output wire  ``name``_arready, \
+    /* R Channel */\
+    output wire [AXI_DATA_WIDTH - 1 : 0] ``name``_rdata, \
+    output wire [1 : 0] ``name``_rresp, \
+    output wire ``name``_rvalid, \
+    input wire ``name``_rready
+
 `define AXI_INTERFACE_MODULE_OUTPUT(name)    \
     /* AW Channel  */ \
     output wire [AXI_ID_WIDTH - 1 : 0] ``name``_awid, \

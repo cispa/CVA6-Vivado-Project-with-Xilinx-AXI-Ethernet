@@ -7,8 +7,8 @@ create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports { s
 set_property CLOCK_DEDICATED_ROUTE TRUE [get_nets sys_clk_i_1]
 
 ## Switches
-set_property -dict { PACKAGE_PIN A8 IOSTANDARD LVCMOS33 } [get_ports skjold_tpm_access_i]
-set_property -dict { PACKAGE_PIN C11 IOSTANDARD LVCMOS33 } [get_ports skjold_allow_loader_task_id_spoofing_i]
+# set_property -dict { PACKAGE_PIN A8 IOSTANDARD LVCMOS33 } [get_ports skjold_tpm_access_i]
+# set_property -dict { PACKAGE_PIN C11 IOSTANDARD LVCMOS33 } [get_ports skjold_allow_loader_task_id_spoofing_i]
 #set_property -dict { PACKAGE_PIN C10   IOSTANDARD LVCMOS33 } [get_ports { sw[2] }]; #IO_L13N_T2_MRCC_16 Sch=sw[2]
 #set_property -dict { PACKAGE_PIN A10   IOSTANDARD LVCMOS33 } [get_ports { sw[3] }]; #IO_L14P_T2_SRCC_16 Sch=sw[3]
 
@@ -32,11 +32,11 @@ set_property -dict { PACKAGE_PIN B11   IOSTANDARD LVCMOS33 } [get_ports { spi_mo
 set_property -dict { PACKAGE_PIN A11   IOSTANDARD LVCMOS33 } [get_ports { spi_miso }]; #IO_L4N_T0_15 Sch=ja[3]
 set_property -dict { PACKAGE_PIN D12   IOSTANDARD LVCMOS33 } [get_ports { spi_clk_o }]; #IO_L6P_T0_15 Sch=ja[4]
 
-set_property -dict { PACKAGE_PIN D13   IOSTANDARD LVCMOS33 } [get_ports { can_int }]; #IO_L6N_T0_VREF_15 Sch=ja[7]
+# set_property -dict { PACKAGE_PIN D13   IOSTANDARD LVCMOS33 } [get_ports { can_int }]; #IO_L6N_T0_VREF_15 Sch=ja[7]
 # not connected - conflict with MicroSD Pmod
 # set_property -dict { PACKAGE_PIN B18   IOSTANDARD LVCMOS33 } [get_ports { can_rst }]; #IO_L10P_T1_AD11P_15 Sch=ja[8]
-set_property -dict { PACKAGE_PIN A18   IOSTANDARD LVCMOS33 } [get_ports { can_rx0bf }]; #IO_L10N_T1_AD11N_15 Sch=ja[9]
-set_property -dict { PACKAGE_PIN K16   IOSTANDARD LVCMOS33 } [get_ports { can_rx1bf }]; #IO_25_15 Sch=ja[10]
+# set_property -dict { PACKAGE_PIN A18   IOSTANDARD LVCMOS33 } [get_ports { can_rx0bf }]; #IO_L10N_T1_AD11N_15 Sch=ja[9]
+# set_property -dict { PACKAGE_PIN K16   IOSTANDARD LVCMOS33 } [get_ports { can_rx1bf }]; #IO_25_15 Sch=ja[10]
 
 
 ## Pmod Header JB / JTAG
@@ -62,10 +62,10 @@ set_property -dict { PACKAGE_PIN U14   IOSTANDARD LVCMOS33 } [get_ports { tpm_sp
 
 
 ## Pmod Header JD / JTAG
-set_property -dict { PACKAGE_PIN D4    IOSTANDARD LVCMOS33 } [get_ports { jtag_tms }]; #IO_L11N_T1_SRCC_35 Sch=jd[1]
-set_property -dict { PACKAGE_PIN D3    IOSTANDARD LVCMOS33 } [get_ports { jtag_tdi }]; #IO_L12N_T1_MRCC_35 Sch=jd[2]
-set_property -dict { PACKAGE_PIN F4    IOSTANDARD LVCMOS33 } [get_ports { jtag_tdo }]; #IO_L13P_T2_MRCC_35 Sch=jd[3]
-set_property -dict { PACKAGE_PIN F3    IOSTANDARD LVCMOS33 } [get_ports { jtag_tck }]; #IO_L13N_T2_MRCC_35 Sch=jd[4]
+# set_property -dict { PACKAGE_PIN D4    IOSTANDARD LVCMOS33 } [get_ports { jtag_tms }]; #IO_L11N_T1_SRCC_35 Sch=jd[1]
+# set_property -dict { PACKAGE_PIN D3    IOSTANDARD LVCMOS33 } [get_ports { jtag_tdi }]; #IO_L12N_T1_MRCC_35 Sch=jd[2]
+# set_property -dict { PACKAGE_PIN F4    IOSTANDARD LVCMOS33 } [get_ports { jtag_tdo }]; #IO_L13P_T2_MRCC_35 Sch=jd[3]
+# set_property -dict { PACKAGE_PIN F3    IOSTANDARD LVCMOS33 } [get_ports { jtag_tck }]; #IO_L13N_T2_MRCC_35 Sch=jd[4]
 # other pins not used
 # set_property -dict { PACKAGE_PIN E2    IOSTANDARD LVCMOS33 } [get_ports { jd[4] }]; #IO_L14P_T2_SRCC_35 Sch=jd[7]
 # set_property -dict { PACKAGE_PIN D2    IOSTANDARD LVCMOS33 } [get_ports { jd[5] }]; #IO_L14N_T2_SRCC_35 Sch=jd[8]
@@ -74,15 +74,15 @@ set_property -dict { PACKAGE_PIN F3    IOSTANDARD LVCMOS33 } [get_ports { jtag_t
 
 
 # tck pin is not a clock pin...
-set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets jtag_tck_IBUF]
+# set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets jtag_tck_IBUF]
 
 # Assumes 10 MHz JTAG clock, which is faster than what needs to be expected (6 MHz for FT232)
-create_clock -period 100.000 -name jtag_clk [get_ports jtag_tck]
+# create_clock -period 100.000 -name jtag_clk [get_ports jtag_tck]
 
 # delay constraints from CVA6 project
-set_max_delay -to   [get_ports { jtag_tdo } ] 20
-set_max_delay -from [get_ports { jtag_tms } ] 20
-set_max_delay -from [get_ports { jtag_tdi } ] 20
+# set_max_delay -to   [get_ports { jtag_tdo } ] 20
+# set_max_delay -from [get_ports { jtag_tms } ] 20
+# set_max_delay -from [get_ports { jtag_tdi } ] 20
 # set_max_delay -from [get_ports { jtag_trst_n } ] 20
 
 ## USB-UART Interface
@@ -222,13 +222,6 @@ set_property -dict { PACKAGE_PIN H17   IOSTANDARD LVCMOS33 } [get_ports { eth_tx
 #set_property -dict { PACKAGE_PIN A15   IOSTANDARD LVCMOS33     } [get_ports { isns0v95_p }]; #IO_L8P_T1_AD10P_15 Sch=ad_p[10]
 
 
-# TRNG
-# OOC synthesis
-set_property ALLOW_COMBINATORIAL_LOOPS TRUE [get_nets SoC_i/northcape_northbridge/northcape_cap_ops_wr_0/inst/i_northcape_cap_ops_wrapper/i_rng/i_trng/ro_out*]
-set_property ALLOW_COMBINATORIAL_LOOPS TRUE [get_nets SoC_i/northcape_northbridge/northcape_cap_ops_wr_0/inst/i_northcape_cap_ops_wrapper/i_rng/ro_out*]
-# Global synthesis
-set_property ALLOW_COMBINATORIAL_LOOPS TRUE [get_nets SoC_i/SoC_i/northcape_northbridge/northcape_cap_ops_wr_0/inst/i_northcape_cap_ops_wrapper/i_rng/ro_out*]
-
 # 2FF
 set_property ASYNC_REG TRUE [get_cells SoC_i/xilinx_peripherals/interrupt_sync_fast_0/inst/*reg]
 set_max_delay -datapath_only -from [get_cells SoC_i/xilinx_peripherals/interrupt_sync_fast_0/inst/irq_q1_reg] -to [get_cells SoC_i/xilinx_peripherals/interrupt_sync_fast_0/inst/irq_q2_reg] 10.000
@@ -241,9 +234,3 @@ set_input_delay -clock [get_clocks {VIRTUAL_clk_12_5_SoC_peripherals_clockgen_0 
 
 set_output_delay -clock [get_clocks {VIRTUAL_clk_12_5_SoC_peripherals_clockgen_0 }] -min -add_delay -5.0 [get_ports {tpm_mosi_o}]
 set_output_delay -clock [get_clocks {VIRTUAL_clk_12_5_SoC_peripherals_clockgen_0 }] -max -add_delay 5.0 [get_ports {tpm_mosi_o}]
-
-
-
-# Clock Groups
-set_clock_groups -asynchronous -group [get_clocks jtag_clk] -group [get_clocks clk_25_SoC_sys_pll_0]
-set_clock_groups -asynchronous -group [get_clocks clk_25_SoC_sys_pll_0] -group [get_clocks jtag_clk]
